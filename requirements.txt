@@ -1,0 +1,11 @@
+# Tested with Python 3.12 (CPU). Install PyTorch first for your platform: https://pytorch.org
+torch==2.5.1
+torch_geometric==2.7.0
+numpy
+pandas==2.2.2
+scikit-learn==1.5.2
+matplotlib==3.9.2
+seaborn==0.13.2
+networkx==3.4.2
+flask==2.2.3
+flask-cors==6.0.2

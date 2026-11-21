@@ -1,0 +1,27 @@
+{
+  "test_nodes": 5792,
+  "rsrp_std_db": 12.09,
+  "rows": [
+    {
+      "model": "kpi",
+      "label": "GNN + TabTransformer\nKPIs \u2192 RSRP",
+      "r2": 0.9059,
+      "mae_db": 2.49,
+      "accuracy": 0.8113
+    },
+    {
+      "model": "spatial",
+      "label": "GNN + TabTransformer\nspatial only",
+      "r2": 0.8168,
+      "mae_db": 3.71,
+      "accuracy": 0.658
+    },
+    {
+      "model": "idw",
+      "label": "Inverse-distance\ninterpolation (k=10)",
+      "r2": 0.8822,
+      "mae_db": 3.05,
+      "accuracy": 0.6455
+    }
+  ]
+}

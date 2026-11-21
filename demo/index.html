@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>5G Signal Quality Prediction System</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f172a'/%3E%3Cpath d='M9 22a10 10 0 0 1 14 0M12 18.5a6 6 0 0 1 8 0' stroke='%23fbbf24' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='25' r='2' fill='%23fbbf24'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family:'Lucida Sans', 'Lucida Sans Regular', 'Lucida Grande', 'Lucida Sans Unicode', Geneva, Verdana, sans-serif;
+            background: #0a0e27;
+            height: 100vh;
+            overflow: hidden;
+            color: #e0e6ed;
+            font-weight: 400;
+            letter-spacing: 0.3px;
+        }
+        
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+        
+        .map-section {
+            flex: 1;
+            position: relative;
+            border-right: 1px solid #1a2332;
+        }
+        
+        #map {
+            width: 100%;
+            height: 100%;
+            background: #0f1419;
+        }
+        
+        .map-controls {
+            position: absolute;
+            top: 20px;
+            left: 45px;
+            z-index: 1000;
+            background: rgba(15, 20, 33, 0.639);
+            border: 1px solid #2a3650;
+            border-radius: 8px;
+            padding: 16px;
+            min-width: 300px;
+            backdrop-filter: blur(3.4px);
+        }
+        
+        .control-header {
+            color: #d4af37;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+            border-bottom: 1px solid #2a3650;
+            padding-bottom: 8px;
+        }
+        
+        .control-section {
+            margin-bottom: 16px;
+        }
+        
+        .control-section:last-child {
+            margin-bottom: 0;
+        }
+        
+        .mode-switch {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        
+        .mode-btn {
+            flex: 1;
+            padding: 8px 12px;
+            background: #1a2332;
+            border: 1px solid #2a3650;
+            color: #8892a6;
+            font-size: 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        
+        .symbol {
+            font-size: 18px;
+            font-weight: 300;
+            display: inline-flex;
+            margin-right: 10px;
+            align-items: center;
+        }
+        
+        .mode-btn.active {
+            background: linear-gradient(135deg, #1e3a8a, #1e40af);
+            border-color: #3b82f6;
+            color: #fff;
+        }
+        
+        .mode-btn:hover:not(.active) {
+            background: #2a3650;
+            border-color: #3b82f6;
+        }
+        
+        .mode-info {
+            font-size: 11px;
+            color: #6b7280;
+            line-height: 1.4;
+            padding: 8px;
+            background: rgba(17, 24, 39, 0.5);
+            border-radius: 4px;
+            border-left: 2px solid #d4af37;
+        }
+        
+        .click-mode-indicator {
+            display: inline-block;
+            padding: 4px 10px;
+            background: linear-gradient(135deg, #059669, #10b981);
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: 600;
+            color: white;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 8px;
+        }
+        
+        .click-mode-indicator.trained {
+            background: linear-gradient(135deg, #7c3aed, #8b5cf6);
+        }
+        
+        /* Custom cursor styles */
+        .leaflet-container.free-click-mode {
+            cursor: crosshair !important;
+        }
+        
+        .leaflet-container.trained-click-mode {
+            cursor: pointer !important;
+        }
+        
+        .sidebar {
+            width: 420px;
+            background: #0f1419;
+            display: flex;
+            flex-direction: column;
+            border-left: 1px solid #1a2332;
+        }
+        
+        .sidebar-header {
+            background: linear-gradient(135deg, #1a2847, #0f1419);
+            padding: 24px;
+            border-bottom: 1px solid #2a3650;
+        }
+        
+        .sidebar-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: #e0e6ed;
+            margin-bottom: 4px;
+            letter-spacing: -0.5px;
+        }
+        
+        .sidebar-subtitle {
+            font-size: 13px;
+            color: #6b7280;
+            font-weight: 400;
+        }
+        
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            padding: 20px;
+            background: #0a0e1a;
+            border-bottom: 1px solid #1a2332;
+        }
+        
+        .metric-card {
+            background: linear-gradient(135deg, #1a2847, #151d2f);
+            border: 1px solid #2a3650;
+            border-radius: 6px;
+            padding: 16px;
+        }
+        
+        .metric-label {
+            font-size: 11px;
+            color: #6b7280;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+        
+        .metric-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #d4af37;
+            font-variant-numeric: tabular-nums;
+            font-family: 'IBM Plex Mono', monospace;
+            letter-spacing: -1px;
+        }
+        
+        .results-panel {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+        }
+        
+        .results-panel::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .results-panel::-webkit-scrollbar-track {
+            background: #0a0e1a;
+        }
+        
+        .results-panel::-webkit-scrollbar-thumb {
+            background: #2a3650;
+            border-radius: 3px;
+        }
+        
+        .placeholder {
+            text-align: center;
+            padding: 60px 20px;
+            color: #4b5563;
+        }
+        
+        .placeholder-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+            opacity: 0.3;
+        }
+        
+        .placeholder-text {
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        
+        .result-section {
+            background: #1a2332;
+            border: 1px solid #2a3650;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 16px;
+        }
+        
+        .section-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #d4af37;
+            margin-bottom: 16px;
+            letter-spacing: 0.8px;
+        }
+        
+        .info-grid {
+            display: grid;
+            gap: 12px;
+        }
+        
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: rgba(15, 20, 33, 0.5);
+            border-radius: 4px;
+            border-left: 2px solid #3b82f6;
+        }
+        
+        .info-label {
+            font-size: 12px;
+            color: #9ca3af;
+            font-weight: 500;
+        }
+        
+        .info-value {
+            font-size: 13px;
+            color: #e0e6ed;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            font-family: 'IBM Plex Mono', monospace;
+        }
+        
+        .prediction-comparison {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+        
+        .comparison-card {
+            background: linear-gradient(135deg, #1e3a8a, #1e40af);
+            border: 1px solid #3b82f6;
+            border-radius: 6px;
+            padding: 16px;
+            text-align: center;
+        }
+        
+        .comparison-card.actual {
+            background: linear-gradient(135deg, #065f46, #047857);
+            border-color: #10b981;
+        }
+        
+        .comparison-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: rgba(255, 255, 255, 0.7);
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+        
+        .comparison-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 4px;
+            font-variant-numeric: tabular-nums;
+            font-family: 'IBM Plex Mono', monospace;
+            letter-spacing: -1px;
+        }
+        
+        .comparison-unit {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+            margin-bottom: 8px;
+        }
+        
+        .comparison-quality {
+            display: inline-block;
+            padding: 4px 12px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        
+        .error-display {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            border-radius: 6px;
+            padding: 12px;
+            text-align: center;
+        }
+        
+        .error-label {
+            font-size: 11px;
+            color: #f87171;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+        
+        .error-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: #ef4444;
+            font-variant-numeric: tabular-nums;
+            font-family: 'IBM Plex Mono', monospace;
+        }
+        
+        .interpolation-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            background: linear-gradient(135deg, #7c3aed, #8b5cf6);
+            border: 1px solid #a78bfa;
+            border-radius: 16px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #fff;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 12px;
+        }
+        
+        .nearest-points {
+            background: rgba(15, 20, 33, 0.5);
+            border-radius: 6px;
+            padding: 12px;
+        }
+        
+        .nearest-title {
+            font-size: 11px;
+            color: #9ca3af;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+        
+        .nearest-item {
+            font-size: 12px;
+            color: #d1d5db;
+            padding: 6px 0;
+            border-bottom: 1px solid rgba(42, 54, 80, 0.3);
+        }
+        
+        .nearest-item:last-child {
+            border-bottom: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="map-section">
+            <div class="map-controls">
+                <div class="control-section">
+                    <div class="control-header">Click Mode</div>
+                    <div class="mode-switch">
+                        <button class="mode-btn active" data-click-mode="trained" onclick="setClickMode('trained')">
+                            <span class="symbol">Ω</span> Trained Points
+                        </button>
+                        <button class="mode-btn" data-click-mode="free" onclick="setClickMode('free')">
+                            <span class="symbol">Ψ</span> Free Click
+                        </button>
+                    </div>
+                    <div class="mode-info" id="clickModeInfo">
+                        Click on colored markers to see actual vs predicted results
+                    </div>
+                </div>
+                
+                <div class="control-section">
+                    <div class="control-header">Prediction Method</div>
+                    <div class="mode-switch">
+                        <button class="mode-btn active" data-mode="ensemble" onclick="setPredictionMode('ensemble')">
+                            Ensemble
+                        </button>
+                        <button class="mode-btn" data-mode="gnn" onclick="setPredictionMode('gnn')">
+                            GNN Only
+                        </button>
+                        <button class="mode-btn" data-mode="attention" onclick="setPredictionMode('attention')">
+                            Attention
+                        </button>
+                    </div>
+                    <div class="mode-info">
+                        <span id="modeDescription">Using ensemble of GNN Inference + Graph Attention</span>
+                    </div>
+                </div>
+            </div>
+            <div id="map"></div>
+        </div>
+        
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-title">5G Signal Prediction</div>
+                <div class="sidebar-subtitle">Graph Neural Network Analysis</div>
+            </div>
+            
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-label">Total Points</div>
+                    <div class="metric-value" id="totalPoints">-</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Model Accuracy</div>
+                    <div class="metric-value" id="modelAccuracy">-</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">MAE (dBm)</div>
+                    <div class="metric-value" id="modelMAE">-</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">RMSE (dBm)</div>
+                    <div class="metric-value" id="modelRMSE">-</div>
+                </div>
+            </div>
+            
+            <div class="results-panel" id="resultsPanel">
+                <div class="placeholder">
+                    <div class="placeholder-icon">🗺️</div>
+                    <div class="placeholder-text">
+                        Click on a green marker to see trained data<br>
+                        or click anywhere else to predict signal quality
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:5000';
+        let currentPredictionMode = 'ensemble';
+        let currentClickMode = 'trained'; // 'trained' or 'free'
+        let dataPoints = [];
+        let trainedMarkers = [];
+        let predictionMarker = null;
+        let currentRequest = null;
+        let requestId = 0;
+        
+        // Initialize map
+        const map = L.map('map', {
+            zoomControl: false
+        }).setView([51.8985, -8.4756], 14);
+        
+        L.control.zoom({
+            position: 'topright'
+        }).addTo(map);
+        
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors',
+            maxZoom: 19
+        }).addTo(map);
+        
+        // Click mode selection
+        function setClickMode(mode) {
+            currentClickMode = mode;
+            
+            // Update button states
+            document.querySelectorAll('[data-click-mode]').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.clickMode === mode);
+            });
+            
+            // Update cursor style
+            const mapContainer = document.querySelector('.leaflet-container');
+            if (mode === 'free') {
+                mapContainer.classList.add('free-click-mode');
+                mapContainer.classList.remove('trained-click-mode');
+                document.getElementById('clickModeInfo').innerHTML = 
+                    '🎯 <strong>Free Click Mode:</strong> Click anywhere to predict signal quality at that exact location';
+            } else {
+                mapContainer.classList.add('trained-click-mode');
+                mapContainer.classList.remove('free-click-mode');
+                document.getElementById('clickModeInfo').innerHTML = 
+                    '📍 <strong>Trained Points Mode:</strong> Click on colored markers to see actual vs predicted results';
+            }
+        }
+        
+        // Prediction mode selection
+        function setPredictionMode(mode) {
+            currentPredictionMode = mode;
+            document.querySelectorAll('[data-mode]').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.mode === mode);
+            });
+            
+            const descriptions = {
+                'ensemble': 'Using ensemble of GNN Inference + Graph Attention',
+                'gnn': 'Using GNN with virtual node insertion',
+                'attention': 'Using graph attention weighted aggregation'
+            };
+            
+            document.getElementById('modeDescription').textContent = descriptions[mode];
+        }
+        
+        // Quality color mapping
+        function getQualityColor(quality) {
+            const colors = {
+                'Excellent': '#10b981',
+                'Good': '#3b82f6',
+                'Fair': '#f59e0b',
+                'Poor': '#ef4444'
+            };
+            return colors[quality] || '#6b7280';
+        }
+        
+        // Map click handler with improved detection
+        map.on('click', function(e) {
+            const clickLat = e.latlng.lat;
+            const clickLon = e.latlng.lng;
+            
+            if (currentClickMode === 'free') {
+                // Free click mode - always predict at exact coordinates
+                predictFreeClick(clickLat, clickLon);
+            } else {
+                // Trained points mode - detect if clicking on a trained point
+                const CLICK_THRESHOLD_METERS = 25; // 25 meters
+                
+                let nearestPoint = null;
+                let nearestDistance = Infinity;
+                let nearestIndex = -1;
+                
+                // Find nearest trained point
+                for (let i = 0; i < dataPoints.length; i++) {
+                    const point = dataPoints[i];
+                    
+                    // Calculate distance in meters using Haversine formula
+                    const distanceMeters = calculateDistance(
+                        clickLat, clickLon,
+                        point.Latitude, point.Longitude
+                    );
+                    
+                    if (distanceMeters < nearestDistance) {
+                        nearestDistance = distanceMeters;
+                        nearestPoint = point;
+                        nearestIndex = i;
+                    }
+                }
+                
+                // If clicked within threshold of a trained point, show that point
+                if (nearestDistance <= CLICK_THRESHOLD_METERS) {
+                    displayTrainedResult(nearestPoint, nearestIndex);
+                } else {
+                    // Otherwise inform user they need to click on a marker or switch to free mode
+                    document.getElementById('resultsPanel').innerHTML = `
+                        <div class="placeholder">
+                            <div class="placeholder-icon">ℹ️</div>
+                            <div class="placeholder-text">
+                                <strong>Trained Points Mode</strong><br><br>
+                                Click on a colored marker to see predictions.<br><br>
+                                Nearest marker: ${nearestDistance.toFixed(0)}m away<br><br>
+                                Want to predict at this location?<br>
+                                Switch to <strong>🎯 Free Click</strong> mode above.
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+        });
+        
+        // Calculate distance between two coordinates in meters (Haversine formula)
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371e3; // Earth's radius in meters
+            const φ1 = lat1 * Math.PI / 180;
+            const φ2 = lat2 * Math.PI / 180;
+            const Δφ = (lat2 - lat1) * Math.PI / 180;
+            const Δλ = (lon2 - lon1) * Math.PI / 180;
+            
+            const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
+                      Math.cos(φ1) * Math.cos(φ2) *
+                      Math.sin(Δλ/2) * Math.sin(Δλ/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            
+            return R * c; // Distance in meters
+        }
+        
+        // Free click prediction
+        async function predictFreeClick(lat, lon) {
+            // Cancel previous request if still pending
+            if (currentRequest) {
+                currentRequest.abort();
+            }
+            
+            const thisRequestId = ++requestId;
+            const controller = new AbortController();
+            currentRequest = controller;
+            
+            try {
+                document.getElementById('resultsPanel').innerHTML = `
+                    <div class="placeholder">
+                        <div class="placeholder-icon">⏳</div>
+                        <div class="placeholder-text">Running ${currentPredictionMode} prediction...</div>
+                    </div>
+                `;
+                
+                if (predictionMarker) {
+                    map.removeLayer(predictionMarker);
+                }
+                
+                const response = await fetch(`${API_BASE}/api/predict_free`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        lat: lat,
+                        lon: lon,
+                        method: currentPredictionMode
+                    }),
+                    signal: controller.signal
+                });
+                
+                // Check if this request is still the latest
+                if (thisRequestId !== requestId) {
+                    console.log('Discarding outdated request');
+                    return;
+                }
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const pred = await response.json();
+                
+                // Double check we're still the latest request
+                if (thisRequestId !== requestId) {
+                    return;
+                }
+                
+                // Add marker for prediction
+                predictionMarker = L.circleMarker([lat, lon], {
+                    radius: 8,
+                    fillColor: getQualityColor(pred.quality),
+                    color: '#fff',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.8,
+                    className: 'pulse-marker'
+                }).addTo(map);
+                
+                displayPredictionResult(lat, lon, pred);
+                
+            } catch (error) {
+                if (error.name === 'AbortError') {
+                    console.log('Request aborted');
+                    return;
+                }
+                console.error('Prediction error:', error);
+                if (thisRequestId === requestId) {
+                    document.getElementById('resultsPanel').innerHTML = `
+                        <div class="placeholder">
+                            <div class="placeholder-icon">❌</div>
+                            <div class="placeholder-text" style="color: #ef4444;">
+                                Error: ${error.message}<br><br>
+                                Make sure the Flask server is running at ${API_BASE}
+                            </div>
+                        </div>
+                    `;
+                }
+            } finally {
+                if (currentRequest === controller) {
+                    currentRequest = null;
+                }
+            }
+        }
+        
+        function displayPredictionResult(lat, lon, pred) {
+            // Use rsrp_dbm directly from backend response
+            const rsrpDbm = pred.rsrp_dbm;
+            
+            let methodDetails = '';
+            if (pred.method1 && pred.method2) {
+                methodDetails = `
+                    <div class="nearest-points">
+                        <div class="nearest-title">Ensemble Methods:</div>
+                        <div class="nearest-item">
+                            1. ${pred.method1.method}: RSRP ${pred.method1.rsrp_dbm.toFixed(1)} dBm 
+                            (Conf: ${(pred.method1.confidence * 100).toFixed(1)}%)
+                        </div>
+                        <div class="nearest-item">
+                            2. ${pred.method2.method}: RSRP ${pred.method2.rsrp_dbm.toFixed(1)} dBm 
+                            (Conf: ${(pred.method2.confidence * 100).toFixed(1)}%)
+                        </div>
+                    </div>
+                `;
+            }
+            
+            // Show distance only if it's actually meaningful (>5m from nearest point)
+            const distanceDisplay = pred.nearest_distance > 5 
+                ? `<div class="info-row">
+                    <span class="info-label">Nearest Trained Point</span>
+                    <span class="info-value">${pred.nearest_distance.toFixed(0)}m away</span>
+                   </div>`
+                : '';
+            
+            const html = `
+                <div class="result-section">
+                    <div class="section-title">🎯 Free Click Prediction</div>
+                    <div class="info-grid">
+                        <div class="info-row">
+                            <span class="info-label">Latitude</span>
+                            <span class="info-value">${lat.toFixed(6)}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Longitude</span>
+                            <span class="info-value">${lon.toFixed(6)}</span>
+                        </div>
+                        ${distanceDisplay}
+                    </div>
+                    <div class="interpolation-badge">${pred.method}</div>
+                </div>
+                
+                <div class="result-section">
+                    <div class="section-title">📡 GNN Prediction</div>
+                    <div class="prediction-comparison" style="grid-template-columns: 1fr;">
+                        <div class="comparison-card">
+                            <div class="comparison-label">Predicted RSRP</div>
+                            <div class="comparison-value">${rsrpDbm.toFixed(1)}</div>
+                            <div class="comparison-unit">dBm</div>
+                            <div class="comparison-quality">${pred.quality}</div>
+                            <div style="margin-top: 12px; font-size: 12px; color: rgba(255,255,255,0.7);">
+                                Model Confidence: ${(pred.confidence * 100).toFixed(1)}%
+                            </div>
+                        </div>
+                    </div>
+                    
+                    ${methodDetails}
+                </div>
+                
+                <div class="result-section">
+                    <div class="section-title">📊 Spatial Context</div>
+                    <div class="nearest-points">
+                        <div class="nearest-title">Graph neighbors used: k=${pred.neighbors_used || 10}</div>
+                        <div class="nearest-item" style="color: #6b7280; font-size: 11px; margin-top: 8px;">
+                            This location is inserted into the graph as a virtual node linked to its
+                            k nearest measured points; its features are their inverse-distance-weighted
+                            average, and the GNN + TabTransformer predicts from that neighbourhood.
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="result-section">
+                    <div class="section-title">ℹ️ Prediction Info</div>
+                    <div class="info-grid">
+                        <div class="info-row" style="border-left-color: #10b981;">
+                            <span class="info-label">Status</span>
+                            <span class="info-value" style="color: #10b981;">Unseen Location</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">Method</span>
+                            <span class="info-value">Graph Neural Network</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('resultsPanel').innerHTML = html;
+        }
+        
+        async function displayTrainedResult(point, index) {
+            // Cancel any pending free click prediction
+            if (currentRequest) {
+                currentRequest.abort();
+                currentRequest = null;
+            }
+            
+            const thisRequestId = ++requestId;
+            
+            try {
+                // Show loading state
+                document.getElementById('resultsPanel').innerHTML = `
+                    <div class="placeholder">
+                        <div class="placeholder-icon">⏳</div>
+                        <div class="placeholder-text">Loading trained point data...</div>
+                    </div>
+                `;
+                
+                // Call the backend API to get actual predictions
+                const response = await fetch(`${API_BASE}/api/predict_trained/${index}`);
+                
+                // Check if this is still the latest request
+                if (thisRequestId !== requestId) {
+                    return;
+                }
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                
+                // Double check we're still latest
+                if (thisRequestId !== requestId) {
+                    return;
+                }
+                
+                // Use rsrp_dbm directly from backend
+                const actualRSRP = data.actual.rsrp_dbm;
+                const predRSRP = data.predicted.rsrp_dbm;
+                const error = Math.abs(actualRSRP - predRSRP);
+                
+                const html = `
+                    <div class="result-section">
+                        <div class="section-title">φ Location</div>
+                        <div class="info-grid">
+                            <div class="info-row">
+                                <span class="info-label">Latitude</span>
+                                <span class="info-value">${data.location.latitude.toFixed(6)}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Longitude</span>
+                                <span class="info-value">${data.location.longitude.toFixed(6)}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Cell ID</span>
+                                <span class="info-value">${data.location.cell_id}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Mobility</span>
+                                <span class="info-value">${data.location.mobility}</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="result-section">
+                        <div class="section-title"> ξ  Prediction vs Actual</div>
+                        <div class="prediction-comparison">
+                            <div class="comparison-card">
+                                <div class="comparison-label">Predicted</div>
+                                <div class="comparison-value">${predRSRP.toFixed(1)}</div>
+                                <div class="comparison-unit">dBm</div>
+                                <div class="comparison-quality">${data.predicted.quality}</div>
+                                <div style="margin-top: 8px; font-size: 11px; color: rgba(255,255,255,0.6);">
+                                    Conf: ${(data.predicted.confidence * 100).toFixed(1)}%
+                                </div>
+                            </div>
+                            <div class="comparison-card actual">
+                                <div class="comparison-label">Actual</div>
+                                <div class="comparison-value">${actualRSRP.toFixed(1)}</div>
+                                <div class="comparison-unit">dBm</div>
+                                <div class="comparison-quality">${data.actual.quality}</div>
+                            </div>
+                        </div>
+                        
+                        <div class="error-display">
+                            <div class="error-label">Prediction Error</div>
+                            <div class="error-value">${error.toFixed(2)} dBm</div>
+                        </div>
+                    </div>
+                    
+                    <div class="result-section">
+                        <div class="section-title"> <span> Γ </span> Additional Metrics</div>
+                        <div class="info-grid">
+                            <div class="info-row">
+                                <span class="info-label">RSRQ</span>
+                                <span class="info-value">${data.actual.rsrq !== null ? data.actual.rsrq.toFixed(2) : 'N/A'}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">SNR</span>
+                                <span class="info-value">${data.actual.snr !== null ? data.actual.snr.toFixed(2) : 'N/A'}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Sample Index</span>
+                                <span class="info-value">#${index + 1}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                document.getElementById('resultsPanel').innerHTML = html;
+                
+            } catch (error) {
+                console.error('Error fetching trained point prediction:', error);
+                if (thisRequestId === requestId) {
+                    document.getElementById('resultsPanel').innerHTML = `
+                        <div class="placeholder">
+                            <div class="placeholder-icon">❌</div>
+                            <div class="placeholder-text" style="color: #ef4444;">
+                                Error loading prediction: ${error.message}<br><br>
+                                Make sure the Flask server is running
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+        }
+        
+        // Load data and stats
+        async function loadData() {
+            try {
+                const response = await fetch('data/processed/processed_5g_data.csv');
+                const csvText = await response.text();
+                
+                Papa.parse(csvText, {
+                    header: true,
+                    dynamicTyping: true,
+                    complete: function(results) {
+                        dataPoints = results.data.filter(row => 
+                            row.Latitude && row.Longitude && row.RSRP
+                        );
+                        
+                        document.getElementById('totalPoints').textContent = 
+                            dataPoints.length.toLocaleString();
+                        
+                        // Create markers
+                        dataPoints.forEach((point, idx) => {
+                            const marker = L.circleMarker(
+                                [point.Latitude, point.Longitude],
+                                {
+                                    radius: 4,
+                                    fillColor: getQualityColor(point.signal_quality),
+                                    color: '#fff',
+                                    weight: 1,
+                                    opacity: 0.8,
+                                    fillOpacity: 0.6
+                                }
+                            );
+                            
+                            marker.on('click', () => displayTrainedResult(point, idx));
+                            trainedMarkers.push(marker);
+                            marker.addTo(map);
+                        });
+                    }
+                });
+                
+                // Load model stats
+                const statsResponse = await fetch(`${API_BASE}/api/stats`);
+                if (statsResponse.ok) {
+                    const stats = await statsResponse.json();
+                    document.getElementById('modelAccuracy').textContent = 
+                        (stats.accuracy * 100).toFixed(1) + '%';
+                    document.getElementById('modelMAE').textContent = 
+                        stats.mae.toFixed(2);
+                    document.getElementById('modelRMSE').textContent = 
+                        stats.rmse.toFixed(2);
+                }
+                
+            } catch (error) {
+                console.error('Error loading data:', error);
+            }
+        }
+        
+        loadData();
+    </script>
+</body>
+</html>

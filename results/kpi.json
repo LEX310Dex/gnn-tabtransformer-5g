@@ -1,0 +1,11 @@
+{
+  "loss": 0.315,
+  "r2": 0.9059,
+  "mae": 0.2056,
+  "rmse": 0.3046,
+  "accuracy": 0.8113,
+  "f1_weighted": 0.8118,
+  "variant": "kpi",
+  "parameters": 134821,
+  "test_nodes": 5792
+}

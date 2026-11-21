@@ -1,0 +1,7 @@
+# Keep data and model artefacts byte-exact
+*.pt binary
+*.pkl binary
+*.png binary
+*.csv -diff linguist-generated
+# The demo is the project's front end, count it as source
+demo/** linguist-vendored=false

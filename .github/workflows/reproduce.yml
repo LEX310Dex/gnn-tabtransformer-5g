@@ -1,0 +1,45 @@
+name: Reproduce results
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    name: Re-score shipped checkpoints
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install CPU PyTorch + dependencies
+        run: |
+          pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+
+      - name: Compile all sources
+        run: python -m compileall -q src demo
+
+      - name: Shipped checkpoints reproduce committed metrics
+        run: |
+          for v in kpi spatial; do
+            cp results/$v.json /tmp/expected_$v.json
+            python src/train.py $v --eval > /dev/null
+            python - "$v" <<'PY'
+          import json, sys
+          v = sys.argv[1]
+          exp = json.load(open(f"/tmp/expected_{v}.json")); got = json.load(open(f"results/{v}.json"))
+          for k in ("r2", "mae", "accuracy"):
+              assert abs(exp[k] - got[k]) < 1e-3, f"{v} {k}: expected {exp[k]}, got {got[k]}"
+          print(f"{v}: R2={got['r2']} MAE={got['mae']} acc={got['accuracy']} reproduced")
+          PY
+          done
